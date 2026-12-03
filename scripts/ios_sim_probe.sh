@@ -85,24 +85,32 @@ read -r RUNTIME_ID DT_ID UDID <<<"$SELECTOR_OUT"
 
 log "Runtime=$RUNTIME_ID DeviceType=$DT_ID UDID=$UDID"
 
-# ---------- 2. 启动设备 ----------
+# ---------- 2. 启动设备并等待系统真正就绪 ----------
+# macOS 自带无 timeout 命令；用 python3 子进程包一层超时，避免单条 simctl 在未就绪设备上永久挂起。
+run_timed() {
+  local seconds="$1"; shift
+  python3 - "$seconds" "$@" <<'PY'
+import subprocess, sys
+secs = int(sys.argv[1]); args = sys.argv[2:]
+p = subprocess.Popen(args)
+try:
+    p.wait(timeout=secs)
+    sys.exit(p.returncode)
+except subprocess.TimeoutExpired:
+    p.kill(); sys.exit(124)
+PY
+}
+
 log "Booting simulator..."
 xcrun simctl boot "$UDID" 2>/dev/null || true
 export UDID
-for _ in $(seq 1 30); do
-    state=$(xcrun simctl list devices -j | UDID="$UDID" python3 -c "
-import json, os, sys
-d = json.load(sys.stdin)
-for items in d['devices'].values():
-    for x in items:
-        if x['udid'] == os.environ['UDID']:
-            print(x['state'])
-            sys.exit(0)
-")
-    [ "$state" = "Booted" ] && break
-    sleep 2
-done
-[ "${state:-}" = "Booted" ] || fail "Simulator 未在超时内启动"
+
+# iOS 26.x 新模拟器首 boot 会跑数据迁移（可达数分钟）；simctl state=Booted 不等于用户态服务就绪。
+# bootstatus 阻塞到启动进入终端状态；迁移失败(非零退出)也不阻断：SpringBoard 通常仍可截图。
+log "Waiting bootstatus (system services ready)..."
+if ! run_timed 300 xcrun simctl bootstatus "$UDID"; then
+  log "[diag] bootstatus 非零退出（可能是数据迁移告警/超时），继续尝试采集"
+fi
 
 # 录屏后台任务（trap 保证正常停止，避免 mp4 损坏）
 RECORD_PID=""
@@ -128,12 +136,15 @@ slug() { echo "$1" | sed -e 's#^/##' -e 's#/#__#g' -e 's#^$#index#'; }
 for route in $ROUTES; do
     url="${TARGET_URL%/}${route}"
     log "openurl $url"
-    xcrun simctl openurl "$UDID" "$url"
+    run_timed 30 xcrun simctl openurl "$UDID" "$url" || log "[diag] openurl 超时或失败: $url"
     sleep "$WAIT_AFTER_LOAD"
     shot="$OUT_DIR/$(slug "$route").png"
-    xcrun simctl io "$UDID" screenshot "$shot"
-    SHOTS+=("$shot")
-    log "captured $shot"
+    if run_timed 30 xcrun simctl io "$UDID" screenshot "$shot"; then
+        SHOTS+=("$shot")
+        log "captured $shot"
+    else
+        log "[diag] screenshot 超时或失败: $shot"
+    fi
 done
 
 # 录屏跑满设定时长后正常停止
