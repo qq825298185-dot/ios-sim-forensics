@@ -12,7 +12,7 @@ DEVICE_TYPE_NAME="${DEVICE_TYPE_NAME:-iPhone 15}"
 RUNTIME_NAME="${RUNTIME_NAME:-iOS}"          # 前缀匹配：iOS / iOS 17 / iOS 26
 RECORD_SECONDS="${RECORD_SECONDS:-20}"
 WAIT_AFTER_LOAD="${WAIT_AFTER_LOAD:-4}"
-ROUTES="${ROUTES:-,}"                         # 空格分隔："/ /on-track /calendar"
+ROUTES="${ROUTES:-/}"                         # 空格分隔："/ /on-track /calendar"
 OUT_DIR="${OUT_DIR:-artifacts/ios_sim}"
 SHUTDOWN_AFTER="${SHUTDOWN_AFTER:-1}"
 VIDEO_CODEC="${VIDEO_CODEC:-h264}"
@@ -25,7 +25,9 @@ log() { echo "[ios_sim_probe] $*"; }
 fail() { echo "[ios_sim_probe][ERROR] $*" >&2; exit 1; }
 
 # ---------- 1. 解析可用 iOS runtime / device type，复用或创建设备，回显 UDID ----------
-read -r RUNTIME_ID DT_ID UDID <<<"$(python3 - "$SIM_NAME" "$RUNTIME_NAME" "$DEVICE_TYPE_NAME" <<'PY'
+# 选型逻辑放临时 py 文件，避免在命令替换里内嵌 heredoc（macOS 自带 bash 3.2 解析脆弱）。
+SELECTOR_PY="$(mktemp -t simselect).py"
+cat > "$SELECTOR_PY" <<'PY'
 import json, subprocess, sys
 
 sim_name, runtime_pref, dt_pref = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -69,7 +71,17 @@ else:
 
 print(runtime_id, dt_id, udid)
 PY
-)" || fail("设备/runtime 解析或创建失败")
+
+if ! SELECTOR_OUT="$(python3 "$SELECTOR_PY" "$SIM_NAME" "$RUNTIME_NAME" "$DEVICE_TYPE_NAME")"; then
+  rm -f "$SELECTOR_PY"
+  echo "[ios_sim_probe][diag] available runtimes:" >&2
+  xcrun simctl list runtimes available >&2 || true
+  echo "[ios_sim_probe][diag] available devices:" >&2
+  xcrun simctl list devices available >&2 || true
+  fail("设备/runtime 解析或创建失败")
+fi
+rm -f "$SELECTOR_PY"
+read -r RUNTIME_ID DT_ID UDID <<<"$SELECTOR_OUT"
 
 log "Runtime=$RUNTIME_ID DeviceType=$DT_ID UDID=$UDID"
 

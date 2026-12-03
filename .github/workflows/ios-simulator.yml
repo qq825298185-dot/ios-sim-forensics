@@ -39,11 +39,12 @@ jobs:
     runs-on: macos-15          # 稳定基线；需要更新 Xcode 时可换 macos-26 或 xcode-27（arm64）
     timeout-minutes: 45
     env:
-      TARGET_URL: ${{ inputs.target_url }}
-      DEVICE_TYPE_NAME: ${{ inputs.device_type }}
-      RUNTIME_NAME: ${{ inputs.runtime }}
-      RECORD_SECONDS: ${{ inputs.record_seconds }}
-      ROUTES: ${{ inputs.routes }}
+      # push 触发时没有 inputs，必须给兜底默认值，否则脚本必填项为空直接退出
+      TARGET_URL: ${{ inputs.target_url || 'https://landonorris.com/' }}
+      DEVICE_TYPE_NAME: ${{ inputs.device_type || 'iPhone 15' }}
+      RUNTIME_NAME: ${{ inputs.runtime || 'iOS' }}
+      RECORD_SECONDS: ${{ inputs.record_seconds || '20' }}
+      ROUTES: ${{ inputs.routes || '/ /on-track /calendar' }}
       OUT_DIR: artifacts/ios_sim
     steps:
       - name: Checkout repository
