@@ -81,6 +81,9 @@ jobs:
             sleep 2
           done
           [ "$state" = "Booted" ] || { echo "Simulator did not boot in time" >&2; xcrun simctl list devices >&2; exit 1; }
+          # state=Booted 后用户态服务可能仍在数据迁移/初始化；bootstatus 阻塞到终端状态。
+          # 迁移告警(非零退出)不阻断：SpringBoard 通常仍可用，Appium 侧另配 simulatorStartupTimeout 兜底。
+          xcrun simctl bootstatus "$UDID" || echo "[diag] bootstatus non-zero (data migration warning), continue"
           xcrun simctl list devices | grep "$UDID" || true
 
       - name: Setup Node.js

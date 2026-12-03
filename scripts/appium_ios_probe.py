@@ -7,7 +7,7 @@ manifest.json 并保留截图，便于在 CI 里定位是会话、页面还是�
 环境变量：
   TARGET_URL        必填，公网目标地址
   DEVICE_NAME       可选，Simulator 机型名；留空由 Appium 按 platformVersion 自动选
-  PLATFORM_VERSION 可选，iOS 版本，如 17.4 / 26.0
+  PLATFORM_VERSION  可选，iOS 版本，如 17.4 / 26.0
   APPIUM_HOST       默认 127.0.0.1
   APPIUM_PORT       默认 4723
   OUT_DIR           默认 artifacts/appium
@@ -77,8 +77,8 @@ def main():
         options.set_capability("appium:platformVersion", PLATFORM_VERSION)
     if UDID:
         options.set_capability("appium:udid", UDID)
-    # 首次 boot 新模拟器较慢，放宽 boot 超时；目标站有持续动画，不等闲界面避免卡住
-    options.set_capability("appium:simulatorBootTimeout", 300000)
+    # 首次 boot 新模拟器较慢，放宽模拟器启动超时；目标站有持续动画，不等闲界面避免卡住
+    options.set_capability("appium:simulatorStartupTimeout", 300000)
     options.set_capability("appium:waitForQuiescence", False)
 
     driver = None
@@ -160,7 +160,7 @@ def main():
         if driver is not None:
             try:
                 driver.quit()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
 
     write_manifest(driver)
