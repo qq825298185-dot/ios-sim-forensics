@@ -7,7 +7,7 @@ manifest.json 并保留截图，便于在 CI 里定位是会话、页面还是�
 环境变量：
   TARGET_URL        必填，公网目标地址
   DEVICE_NAME       可选，Simulator 机型名；留空由 Appium 按 platformVersion 自动选
-  PLATFORM_VERSION  可选，iOS 版本，如 17.4 / 26.0
+  PLATFORM_VERSION 可选，iOS 版本，如 17.4 / 26.0
   APPIUM_HOST       默认 127.0.0.1
   APPIUM_PORT       默认 4723
   OUT_DIR           默认 artifacts/appium
@@ -23,6 +23,7 @@ import datetime
 TARGET_URL = os.environ.get("TARGET_URL", "").rstrip("/")
 DEVICE_NAME = os.environ.get("DEVICE_NAME", "").strip() or None
 PLATFORM_VERSION = os.environ.get("PLATFORM_VERSION", "").strip() or None
+UDID = os.environ.get("UDID", "").strip() or None
 APPIUM_HOST = os.environ.get("APPIUM_HOST", "127.0.0.1")
 APPIUM_PORT = os.environ.get("APPIUM_PORT", "4723")
 OUT_DIR = os.environ.get("OUT_DIR", "artifacts/appium")
@@ -74,6 +75,8 @@ def main():
         options.set_capability("appium:deviceName", DEVICE_NAME)
     if PLATFORM_VERSION:
         options.set_capability("appium:platformVersion", PLATFORM_VERSION)
+    if UDID:
+        options.set_capability("appium:udid", UDID)
 
     driver = None
     try:

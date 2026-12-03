@@ -78,7 +78,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Install Appium and XCUITest driver
         run: |
@@ -87,10 +87,13 @@ jobs:
           appium --version
           appium driver list --installed
 
-      - name: Install Python Appium client
+      - name: Set up Python venv and install Appium client
         run: |
-          python3 -m pip install --quiet Appium-Python-Client
-          python3 -c "import appium; print('appium client', appium.version if hasattr(appium,'version') else 'ok')"
+          # runner 系统 Python 受 PEP 668 保护，直装会被拒；用 venv 隔离安装
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --quiet --upgrade pip
+          .venv/bin/python -m pip install --quiet Appium-Python-Client
+          .venv/bin/python -c "import appium; print('appium client ok')"
 
       - name: Start Appium server
         run: |
@@ -102,7 +105,7 @@ jobs:
           echo "Appium server did not come up" >&2; cat appium-server.log; exit 1
 
       - name: Run Appium probe (home, scroll, keyboard, landscape)
-        run: python3 scripts/appium_ios_probe.py
+        run: .venv/bin/python scripts/appium_ios_probe.py
 
       - name: Upload Appium artifacts
         if: always()
