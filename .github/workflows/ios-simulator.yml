@@ -19,11 +19,11 @@ on:
       device_type:
         description: 设备类型名；镜像无此型号时回退第一个可用 iPhone
         required: false
-        default: iPhone 15
+        default: iPhone 16
       runtime:
-        description: iOS runtime 前缀，如 iOS / iOS 26
+        description: iOS runtime 前缀，如 iOS 18 / iOS 26
         required: false
-        default: iOS
+        default: iOS 18
       record_seconds:
         description: 首页 tour 录屏秒数
         required: false
@@ -41,8 +41,8 @@ jobs:
     env:
       # push 触发时没有 inputs，必须给兜底默认值，否则脚本必填项为空直接退出
       TARGET_URL: ${{ inputs.target_url || 'https://landonorris.com/' }}
-      DEVICE_TYPE_NAME: ${{ inputs.device_type || 'iPhone 15' }}
-      RUNTIME_NAME: ${{ inputs.runtime || 'iOS' }}
+      DEVICE_TYPE_NAME: ${{ inputs.device_type || 'iPhone 16' }}
+      RUNTIME_NAME: ${{ inputs.runtime || 'iOS 18' }}
       RECORD_SECONDS: ${{ inputs.record_seconds || '20' }}
       ROUTES: ${{ inputs.routes || '/ /on-track /calendar' }}
       OUT_DIR: artifacts/ios_sim
