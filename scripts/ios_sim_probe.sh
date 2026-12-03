@@ -8,8 +8,8 @@ set -euo pipefail
 
 TARGET_URL="${TARGET_URL:?TARGET_URL is required, e.g. https://landonorris.com/}"
 SIM_NAME="${SIM_NAME:-ForensicsiPhone}"
-DEVICE_TYPE_NAME="${DEVICE_TYPE_NAME:-iPhone 15}"
-RUNTIME_NAME="${RUNTIME_NAME:-iOS}"          # 前缀匹配：iOS / iOS 17 / iOS 26
+DEVICE_TYPE_NAME="${DEVICE_TYPE_NAME:-iPhone 16}"
+RUNTIME_NAME="${RUNTIME_NAME:-iOS 18}"      # 前缀匹配：iOS 18（Xcode 配套稳定版；避开后装的 26.x 数据迁移卡顿）
 RECORD_SECONDS="${RECORD_SECONDS:-20}"
 WAIT_AFTER_LOAD="${WAIT_AFTER_LOAD:-4}"
 ROUTES="${ROUTES:-/}"                         # 空格分隔："/ /on-track /calendar"
