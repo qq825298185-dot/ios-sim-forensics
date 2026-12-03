@@ -71,8 +71,16 @@ jobs:
           PY
           )
           echo "UDID=$UDID" >> "$GITHUB_ENV"
+          # 先清理可能残留的半启动状态，boot 后轮询到真正 Booted 再交给 Appium，避免 waitForBoot 超时
+          xcrun simctl shutdown "$UDID" 2>/dev/null || true
           xcrun simctl boot "$UDID" 2>/dev/null || true
-          sleep 5
+          state=""
+          for i in $(seq 1 60); do
+            state=$(xcrun simctl list devices -j | UDID="$UDID" python3 -c "import json,os,sys; d=json.load(sys.stdin); print(next((x['state'] for items in d['devices'].values() for x in items if x['udid']==os.environ['UDID']), ''))")
+            [ "$state" = "Booted" ] && break
+            sleep 2
+          done
+          [ "$state" = "Booted" ] || { echo "Simulator did not boot in time" >&2; xcrun simctl list devices >&2; exit 1; }
           xcrun simctl list devices | grep "$UDID" || true
 
       - name: Setup Node.js
@@ -95,17 +103,18 @@ jobs:
           .venv/bin/python -m pip install --quiet Appium-Python-Client
           .venv/bin/python -c "import appium; print('appium client ok')"
 
-      - name: Start Appium server
+      - name: Start Appium server and run probe
         run: |
-          appium server --address 127.0.0.1 --port "$APPIUM_PORT" > appium-server.log 2>&1 &
+          # 后台 server 与 probe 放同一 step，结束时 trap 清理；避免跨 step 后台进程占用管道导致步骤不结束
+          nohup appium server --address 127.0.0.1 --port "$APPIUM_PORT" > appium-server.log 2>&1 < /dev/null &
+          SERVER_PID=$!
+          trap 'kill -INT "$SERVER_PID" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
-            if curl -sf "http://127.0.0.1:$APPIUM_PORT/status"; then echo; echo "Appium up"; exit 0; fi
+            if curl -sf "http://127.0.0.1:$APPIUM_PORT/status"; then echo; echo "Appium up"; break; fi
             sleep 3
           done
-          echo "Appium server did not come up" >&2; cat appium-server.log; exit 1
-
-      - name: Run Appium probe (home, scroll, keyboard, landscape)
-        run: .venv/bin/python scripts/appium_ios_probe.py
+          curl -sf "http://127.0.0.1:$APPIUM_PORT/status" || { echo "Appium server did not come up" >&2; cat appium-server.log; exit 1; }
+          .venv/bin/python scripts/appium_ios_probe.py
 
       - name: Upload Appium artifacts
         if: always()

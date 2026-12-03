@@ -77,6 +77,9 @@ def main():
         options.set_capability("appium:platformVersion", PLATFORM_VERSION)
     if UDID:
         options.set_capability("appium:udid", UDID)
+    # 首次 boot 新模拟器较慢，放宽 boot 超时；目标站有持续动画，不等闲界面避免卡住
+    options.set_capability("appium:simulatorBootTimeout", 300000)
+    options.set_capability("appium:waitForQuiescence", False)
 
     driver = None
     try:
