@@ -78,7 +78,7 @@ if ! SELECTOR_OUT="$(python3 "$SELECTOR_PY" "$SIM_NAME" "$RUNTIME_NAME" "$DEVICE
   xcrun simctl list runtimes available >&2 || true
   echo "[ios_sim_probe][diag] available devices:" >&2
   xcrun simctl list devices available >&2 || true
-  fail("设备/runtime 解析或创建失败")
+  fail "设备/runtime 解析或创建失败"
 fi
 rm -f "$SELECTOR_PY"
 read -r RUNTIME_ID DT_ID UDID <<<"$SELECTOR_OUT"
@@ -102,7 +102,7 @@ for items in d['devices'].values():
     [ "$state" = "Booted" ] && break
     sleep 2
 done
-[ "${state:-}" = "Booted" ] || fail("Simulator 未在超时内启动")
+[ "${state:-}" = "Booted" ] || fail "Simulator 未在超时内启动"
 
 # 录屏后台任务（trap 保证正常停止，避免 mp4 损坏）
 RECORD_PID=""
