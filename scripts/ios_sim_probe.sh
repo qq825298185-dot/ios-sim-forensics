@@ -53,7 +53,7 @@ if not dt:
 dt_id = dt[0]["identifier"]
 
 # 复用同名设备，否则创建
-devs = list_json("devices")
+devs = list_json("devices")["devices"]
 existing = None
 for _os, items in devs.items():
     for d in items:
