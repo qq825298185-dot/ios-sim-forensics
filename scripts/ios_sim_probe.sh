@@ -136,7 +136,7 @@ slug() { echo "$1" | sed -e 's#^/##' -e 's#/#__#g' -e 's#^$#index#'; }
 for route in $ROUTES; do
     url="${TARGET_URL%/}${route}"
     log "openurl $url"
-    run_timed 30 xcrun simctl openurl "$UDID" "$url" || log "[diag] openurl 超时或失败: $url"
+    run_timed 45 xcrun simctl openurl "$UDID" "$url" || log "[diag] openurl 超时或失败: $url"
     sleep "$WAIT_AFTER_LOAD"
     shot="$OUT_DIR/$(slug "$route").png"
     if run_timed 30 xcrun simctl io "$UDID" screenshot "$shot"; then
@@ -156,10 +156,10 @@ RECORD_PID=""
 
 # ---------- 5. 产出 manifest.json ----------
 python3 - "$OUT_DIR" "$UDID" "$RUNTIME_ID" "$TARGET_URL" "$ROUTES" "${SHOTS[@]}" <<'PY'
-import json, os, sys, datetime, subprocess
+import json, os, sys, datetime
 
-out_dir, udid, runtime_id, target_url, routes = sys.argv[1:5]
-shots = sys.argv[5:]
+out_dir, udid, runtime_id, target_url, routes = sys.argv[1:6]
+shots = sys.argv[6:]
 
 manifest = {
     "captured_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
