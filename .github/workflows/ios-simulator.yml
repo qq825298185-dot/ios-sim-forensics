@@ -1,0 +1,83 @@
+# iOS Simulator 取证 workflow 模板
+# 复用方式：
+#   1. 把 Skill 的 scripts/ios_sim_probe.sh 复制到目标仓库 scripts/ios_sim_probe.sh
+#   2. 本文件放到目标仓库 .github/workflows/ios-simulator.yml
+#   3. Actions 页手动触发（workflow_dispatch），填目标 URL / 设备 / 路由；产物经 upload-artifact 下载。
+# runner 为 GitHub 托管 macOS 机，预装 Xcode 与 iOS Simulator runtime；无需本机 Mac。
+name: iOS Simulator Forensics
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/ios-simulator.yml, scripts/ios_sim_probe.sh]
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: 目标公网 URL（runner 仅可达公网；本机 localhost 需先推 artifact 或公网隧道）
+        required: true
+        default: https://landonorris.com/
+      device_type:
+        description: 设备类型名；镜像无此型号时回退第一个可用 iPhone
+        required: false
+        default: iPhone 15
+      runtime:
+        description: iOS runtime 前缀，如 iOS / iOS 26
+        required: false
+        default: iOS
+      record_seconds:
+        description: 首页 tour 录屏秒数
+        required: false
+        default: "20"
+      routes:
+        description: 空格分隔的相对路由
+        required: false
+        default: "/ /on-track /calendar"
+
+jobs:
+  ios-sim:
+    name: Boot simulator, capture Safari
+    runs-on: macos-15          # 稳定基线；需要更新 Xcode 时可换 macos-26 或 xcode-27（arm64）
+    timeout-minutes: 45
+    env:
+      TARGET_URL: ${{ inputs.target_url }}
+      DEVICE_TYPE_NAME: ${{ inputs.device_type }}
+      RUNTIME_NAME: ${{ inputs.runtime }}
+      RECORD_SECONDS: ${{ inputs.record_seconds }}
+      ROUTES: ${{ inputs.routes }}
+      OUT_DIR: artifacts/ios_sim
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode and simulator inventory
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes available
+          xcrun simctl list devices available
+
+      - name: Run iOS simulator probe (boot -> Safari -> screenshot -> record)
+        run: |
+          chmod +x scripts/ios_sim_probe.sh
+          scripts/ios_sim_probe.sh
+
+      - name: Upload simulator artifacts (screenshots, video, manifest)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-sim-artifacts
+          path: ${{ env.OUT_DIR }}
+          if-no-files-found: warn
+
+# ---------------------------------------------------------------------------
+# 可选：手势 / 系统键盘 / 横屏自动化（Appium + XCUITest）
+# 主 job 只用原生 simctl，无法注入 tap/swipe/type，也不能旋转设备。
+# 当取证需要以下能力时，再追加一个 Appium job：
+#   - 安装 Node 与 Appium：npm i -g appium && appium driver install xcuitest
+#   - 起 Appium server：appium server --address 127.0.0.1 --port 4723 &
+#   - 能力参数：platformName=iOS, automationName=XCUITest, browserName=Safari,
+#     deviceName=<上面 simulator>, platformVersion=<runtime>, appium:device=simulator
+#   - 可执行：driver.get(url)、find_element(...).click()（唤起系统键盘）、
+#     driver.execute_script("mobile: swipe")、driver.orientation="LANDSCAPE"（横屏）
+#   - 失败截图与录屏同样 upload-artifact；WDA 在 Simulator 内构建，无需真机签名证书。
+# 注意：Simulator 仍非真机；双指缩捏、边缘返回、传感器与真机渲染怪癖测不到。
+# ---------------------------------------------------------------------------
