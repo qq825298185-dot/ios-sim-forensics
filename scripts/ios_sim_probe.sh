@@ -112,11 +112,18 @@ if ! run_timed 300 xcrun simctl bootstatus "$UDID"; then
   log "[diag] bootstatus 非零退出（可能是数据迁移告警/超时），继续尝试采集"
 fi
 
+# 预热 Safari 到前台：headless runner 上 Safari 未在前台时 openurl 易返回 code 60、截图阻塞
+log "Pre-warming Safari..."
+run_timed 20 xcrun simctl launch "$UDID" com.apple.mobilesafari || log "[diag] Safari 预热启动失败，继续"
+sleep 3
+
 # 录屏后台任务（trap 保证正常停止，避免 mp4 损坏）
 RECORD_PID=""
 cleanup() {
     if [ -n "$RECORD_PID" ]; then
         kill -INT "$RECORD_PID" 2>/dev/null || true
+        sleep 1
+        kill -9 "$RECORD_PID" 2>/dev/null || true
         wait "$RECORD_PID" 2>/dev/null || true
     fi
     if [ "$SHUTDOWN_AFTER" = "1" ]; then
@@ -139,11 +146,17 @@ for route in $ROUTES; do
     run_timed 45 xcrun simctl openurl "$UDID" "$url" || log "[diag] openurl 超时或失败: $url"
     sleep "$WAIT_AFTER_LOAD"
     shot="$OUT_DIR/$(slug "$route").png"
-    if run_timed 30 xcrun simctl io "$UDID" screenshot "$shot"; then
+    ok=0
+    for n in 1 2 3; do
+        if run_timed 30 xcrun simctl io "$UDID" screenshot "$shot"; then ok=1; break; fi
+        log "[diag] screenshot 第 $n 次失败: $shot"
+        sleep 2
+    done
+    if [ "$ok" = "1" ]; then
         SHOTS+=("$shot")
         log "captured $shot"
     else
-        log "[diag] screenshot 超时或失败: $shot"
+        log "[diag] screenshot 重试均失败: $shot"
     fi
 done
 
@@ -151,6 +164,8 @@ done
 log "Waiting record duration..."
 sleep "$RECORD_SECONDS"
 kill -INT "$RECORD_PID" 2>/dev/null || true
+sleep 3
+kill -9 "$RECORD_PID" 2>/dev/null || true
 wait "$RECORD_PID" 2>/dev/null || true
 RECORD_PID=""
 
